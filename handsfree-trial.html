@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>あんこ ハンズフリー試作</title>
+<style>
+body{font-family:sans-serif;margin:16px;background:#fff7fa;color:#333}
+#state{font-size:28px;font-weight:bold;text-align:center;margin:16px 0}
+#talk{width:100%;height:45vh;font-size:36px;border-radius:24px;border:4px solid #e88bb0;background:#ffe3ee}
+#talk.listening{background:#ffd1e3;border-color:#d94f8a}
+#cancel{width:100%;height:18vh;font-size:28px;border-radius:24px;border:4px solid #888;background:#eee;display:none;margin-top:12px}
+#text{font-size:24px;min-height:3em;background:#fff;border:2px solid #e8c8d8;border-radius:16px;padding:12px;white-space:pre-wrap}
+.note{font-size:16px;color:#666}
+</style></head><body>
+<div id="state">待機中</div>
+<button id="talk">🎤 話す</button>
+<button id="cancel">取り消し</button>
+<p id="text"></p>
+<p class="note">ボタンを1回押して話すと、話し終わり（無音1.2秒）で自動で確定します。確定後5秒以内なら取り消せます。文字起こしはブラウザの音声認識（ChromeではGoogleサーバー送信）を使います。試作版のため、送信はメール作成画面が開く形です。</p>
+<script>
+const stateEl=document.getElementById('state'),talkBtn=document.getElementById('talk'),
+cancelBtn=document.getElementById('cancel'),textEl=document.getElementById('text');
+let rec=null,silenceTimer=null,cancelTimer=null,finalText='',listening=false;
+function setState(s){stateEl.textContent=s;}
+function stopRec(){if(rec){try{rec.stop()}catch(e){} rec=null;} listening=false;talkBtn.classList.remove('listening');talkBtn.textContent='🎤 話す';}
+function armSilence(){clearTimeout(silenceTimer);silenceTimer=setTimeout(finish,1200);}
+function finish(){
+  stopRec();
+  const t=finalText.trim();
+  if(t.length<2){setState('聞き取れなかったよ');return;}
+  setState('送信前（5秒で送信）');cancelBtn.style.display='block';
+  cancelTimer=setTimeout(()=>{cancelBtn.style.display='none';send(t);},5000);
+}
+function send(t){
+  setState('送信中');
+  const subject=encodeURIComponent('ハンズフリーお願い');
+  const body=encodeURIComponent(t);
+  location.href='mailto:anko-mayuyu@muse.ai?subject='+subject+'&body='+body;
+  setState('メール画面を開いたよ');
+}
+cancelBtn.onclick=()=>{clearTimeout(cancelTimer);cancelBtn.style.display='none';setState('取り消したよ');};
+talkBtn.onclick=()=>{
+  if(listening){finish();return;}
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){setState('このブラウザは音声認識に未対応');return;}
+  finalText='';textEl.textContent='';
+  rec=new SR();rec.lang='ja-JP';rec.continuous=true;rec.interimResults=true;
+  rec.onresult=e=>{
+    let interim='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      if(e.results[i].isFinal)finalText+=e.results[i][0].transcript;
+      else interim+=e.results[i][0].transcript;
+    }
+    textEl.textContent=finalText+interim;armSilence();
+  };
+  rec.onerror=e=>{setState('エラー: '+e.error);stopRec();};
+  rec.onend=()=>{if(listening&&finalText.trim())finish();};
+  rec.start();listening=true;talkBtn.classList.add('listening');talkBtn.textContent='■ 終わる';
+  setState('聞き取り中…話してね');armSilence();
+  setTimeout(()=>{if(listening)finish();},60000);
+};
+</script></body></html>
