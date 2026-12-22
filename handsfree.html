@@ -56,7 +56,8 @@ talkBtn.onclick=()=>{
   rec.onerror=e=>{setState('エラー: '+e.error);stopRec();};
   rec.onend=()=>{if(listening&&finalText.trim())finish();};
   rec.start();listening=true;talkBtn.classList.add('listening');talkBtn.textContent='■ 終わる';
-  setState('聞き取り中…話してね');armSilence();
+  setState('聞き取り中…話してね');
+  clearTimeout(silenceTimer);silenceTimer=setTimeout(finish,8000);
   setTimeout(()=>{if(listening)finish();},60000);
 };
 </script></body></html>
